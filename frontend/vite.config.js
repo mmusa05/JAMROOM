@@ -1,0 +1,18 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 5173,
+    proxy: {
+      '/api': 'http://localhost:5050',
+      '/gamehub': { target: 'http://localhost:5050', ws: true },
+      '/health': 'http://localhost:5050'
+    }
+  },
+  build: {
+    outDir: '../backend/wwwroot',
+    emptyOutDir: true
+  }
+})
