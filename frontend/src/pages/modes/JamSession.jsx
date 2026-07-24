@@ -294,40 +294,46 @@ export default function JamSession({ room, me, players, connection, initialJamSe
         <p className="text-textFaint text-xs font-mono uppercase mb-4 md:mb-6">Host controls playback</p>
       )}
 
-      <div className="flex-1 flex flex-col min-h-0">
-        <span className="text-[10px] uppercase font-mono tracking-widest font-bold mb-2" style={{ color: ACCENT }}>
+<div className="relative">
+        <span className="text-[10px] uppercase font-mono tracking-widest font-bold mb-2 block" style={{ color: ACCENT }}>
           Add a song
         </span>
         <input
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search YouTube for a song…"
-          className="bg-transparent border-2 border-white/30 px-3 py-2 text-white font-mono text-sm mb-3 focus:outline-none"
+          className="w-full bg-transparent border-2 border-white/30 px-3 py-2 text-white font-mono text-sm focus:outline-none"
           style={{ borderColor: searchQuery ? ACCENT : undefined }}
         />
         {!searchConfigured && (
-          <p className="text-rose text-xs font-mono">
+          <p className="text-rose text-xs font-mono mt-2">
             YouTube search isn't set up on this server yet (missing API key).
           </p>
         )}
-        <div className="flex-1 overflow-y-auto space-y-2">
-          {searching && <p className="text-textFaint text-xs">Searching…</p>}
-          {searchResults.map((video) => (
-            <button
-              key={video.videoId}
-              onClick={() => addToQueue(video)}
-              className="w-full flex items-center gap-2 border-2 border-white/20 p-2 text-left hover:border-white/50"
-            >
-              {video.thumbnailUrl && (
-                <img src={video.thumbnailUrl} alt="" className="w-10 h-10 object-cover shrink-0" />
-              )}
-              <div className="min-w-0">
-                <p className="text-xs text-white truncate">{video.title}</p>
-                <p className="text-[10px] text-textFaint truncate">{video.channelTitle}</p>
-              </div>
-            </button>
-          ))}
-        </div>
+
+        {(searching || searchResults.length > 0) && (
+          <div
+            className="absolute top-full left-0 right-0 mt-2 max-h-64 overflow-y-auto space-y-2 border-2 bg-[#0F0D0B] p-2 z-20"
+            style={{ borderColor: ACCENT }}
+          >
+            {searching && <p className="text-textFaint text-xs px-1">Searching…</p>}
+            {searchResults.map((video) => (
+              <button
+                key={video.videoId}
+                onClick={() => addToQueue(video)}
+                className="w-full flex items-center gap-2 border-2 border-white/20 p-2 text-left hover:border-white/50"
+              >
+                {video.thumbnailUrl && (
+                  <img src={video.thumbnailUrl} alt="" className="w-10 h-10 object-cover shrink-0" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs text-white truncate">{video.title}</p>
+                  <p className="text-[10px] text-textFaint truncate">{video.channelTitle}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </>
   )
