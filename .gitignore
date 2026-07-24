@@ -9,6 +9,7 @@ backend/jamroom.db
 backend/jamroom.db-shm
 backend/jamroom.db-wal
 backend/wwwroot/assets/
+backend/.vs/
 
 # Test artifacts
 frontend/playwright-report/

@@ -11,7 +11,7 @@ export default function StaffModeSelector({ onSelect }) {
   const [hoveredId, setHoveredId] = useState(null)
 
   return (
-    <div className="flex flex-col gap-6 w-full max-w-md select-none">
+    <div className="flex flex-col gap-2.5 md:gap-4 w-full max-w-md select-none">
       {modes.map((mode) => {
         const isHovered = hoveredId === mode.id
         return (
@@ -20,7 +20,7 @@ export default function StaffModeSelector({ onSelect }) {
             onClick={() => onSelect(mode.id)}
             onMouseEnter={() => setHoveredId(mode.id)}
             onMouseLeave={() => setHoveredId(null)}
-            className={`relative group text-left px-8 py-5 border-4 bg-transparent ${mode.hoverBg} text-white font-mono text-2xl font-black uppercase tracking-wider transform transition-all duration-150 hover:translate-x-3 hover:-translate-y-1 active:translate-x-0 active:translate-y-0 cursor-pointer`}
+            className={`relative group text-left px-4 py-2.5 md:px-6 md:py-3.5 border-4 bg-transparent ${mode.hoverBg} text-white font-mono text-sm md:text-lg font-black uppercase tracking-wider transform transition-all duration-150 hover:translate-x-3 hover:-translate-y-1 active:translate-x-0 active:translate-y-0 cursor-pointer`}
             style={{
               boxShadow: isHovered ? `6px 6px 0px ${mode.shadowColor}` : '4px 4px 0px rgba(255,255,255,0.2)',
               borderColor: isHovered ? mode.shadowColor : 'white',
@@ -28,7 +28,7 @@ export default function StaffModeSelector({ onSelect }) {
           >
             {/* Retro select cursor/pointer */}
             <span 
-              className={`absolute -left-8 top-1/2 -translate-y-1/2 text-2xl transition-all duration-150 ${
+              className={`absolute -left-5 md:-left-7 top-1/2 -translate-y-1/2 text-base md:text-xl transition-all duration-150 ${
                 isHovered ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-2'
               }`}
               style={{ color: mode.shadowColor }}

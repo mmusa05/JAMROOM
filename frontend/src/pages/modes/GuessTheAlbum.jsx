@@ -148,8 +148,144 @@ export default function GuessTheAlbum({ room, me, players, connection }) {
     await connection.invoke('NextRound', room.code)
   }
 
+  const leaderboardPanel = <Scoreboard players={scoreboard} />
+
+  const chatPanel = (
+    <ChatPanel
+      messages={messages}
+      onSend={phase === 'revealed' ? sendGuess : isPicker ? sendHint : sendGuess}
+      mode={phase === 'revealed' ? 'Chat' : phase === 'playing' ? (isPicker ? 'Hint' : 'Guess') : 'Chat'}
+      placeholder={phase === 'revealed' ? 'Discuss the album...' : phase === 'playing' ? (isPicker ? 'Type a hint for the room...' : 'Guess the album title...') : 'Chat with the room...'}
+      className="h-full"
+    />
+  )
+
+  const mainStagePanel = (
+    <>
+      <div className="flex items-center justify-between border-b-4 border-emerald-500/30 pb-3 md:pb-4 mb-4 md:mb-6">
+        <div>
+          <span className="text-[10px] uppercase font-mono tracking-widest text-emerald-400 font-bold block mb-0.5">Mode Active</span>
+          <h2 className="font-mono text-xl md:text-3xl font-black text-white uppercase select-none">Guess the Album</h2>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <RoomCodeBadge code={room.code} color="#10b981" />
+          {phase === 'playing' && (
+            <div className="flex items-center gap-2 border-4 border-emerald-500 px-4 py-2 font-mono font-bold tracking-wide" style={{ boxShadow: '3px 3px 0px #10b981' }}>
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+              <span className="text-emerald-400">{remaining}s left</span>
+            </div>
+          )}
+          {(phase === 'awaitingPick' || phase === 'picking') && pickRemaining !== null && (
+            <div className="flex items-center gap-2 border-4 border-emerald-500 px-4 py-2 font-mono font-bold tracking-wide" style={{ boxShadow: '3px 3px 0px #10b981' }}>
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+              <span className="text-emerald-400">{pickRemaining}s to pick</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Phase: Awaiting Pick */}
+      {phase === 'awaitingPick' && (
+        <div className="text-center py-10 md:py-20 flex flex-col items-center justify-center gap-4 border-4 border-white/20 bg-transparent font-mono uppercase">
+          <div className="w-14 h-14 border-4 border-white/20 flex items-center justify-center text-xl animate-bounce">
+            ⏳
+          </div>
+          <p className="text-textMuted max-w-sm">
+            Waiting for <span className="text-emerald-400 font-bold">{activePickerName}</span> to choose the mystery album...
+          </p>
+        </div>
+      )}
+
+      {/* Phase: Picking */}
+      {phase === 'picking' && (
+        <div className="space-y-4">
+          <div className="border-4 border-emerald-500 bg-emerald-500/10 p-4 text-emerald-400 text-sm font-bold mb-4 text-center font-mono uppercase">
+            💿 You are the picker! Choose an album with your favourite song — you've got 1 minute or you'll lose your turn.
+          </div>
+          <SongSearchPicker onPick={pickAlbum} buttonLabel="Choose Album to Feature" />
+        </div>
+      )}
+
+      {/* Phase: Playing or Revealed */}
+      {(phase === 'playing' || phase === 'revealed') && (
+        <div className="flex flex-col items-center py-3 md:py-6">
+          <BlurReveal
+            albumArtUrl={phase === 'revealed' ? revealInfo?.albumArtUrl : round?.albumArtUrl}
+            blurPercent={phase === 'revealed' ? 0 : blurPercent}
+            size={280}
+          />
+
+          {/* Custom Audio Player UI */}
+          {phase === 'playing' && round?.previewUrl && (
+            <div className="w-full max-w-sm mt-6 md:mt-8 border-4 border-emerald-500 bg-transparent p-4 flex flex-col gap-3 font-mono" style={{ boxShadow: '4px 4px 0px #10b981' }}>
+              <div className="flex items-center gap-4">
+                {/* Play/Pause Button */}
+                <button 
+                  onClick={togglePlay}
+                  className="w-12 h-12 border-4 border-emerald-500 bg-transparent text-emerald-500 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0"
+                >
+                  {isPlaying ? (
+                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                    </svg>
+                  ) : (
+                    <svg className="w-5 h-5 pl-0.5" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                  )}
+                </button>
+                
+                {/* Visualizer simulated waves */}
+                <div className="flex-1 flex items-end gap-1 h-6">
+                  <span className={`w-1.5 bg-emerald-500 transition-all duration-300 ${isPlaying ? 'animate-equalizer-1' : 'h-1.5'}`} />
+                  <span className={`w-1.5 bg-emerald-500 transition-all duration-300 ${isPlaying ? 'animate-equalizer-2' : 'h-1'}`} />
+                  <span className={`w-1.5 bg-emerald-500 transition-all duration-300 ${isPlaying ? 'animate-equalizer-3' : 'h-2'}`} />
+                  <span className={`w-1.5 bg-emerald-500 transition-all duration-300 ${isPlaying ? 'animate-equalizer-4' : 'h-1.5'}`} />
+                  <span className={`w-1.5 bg-emerald-500 transition-all duration-300 ${isPlaying ? 'animate-equalizer-2' : 'h-1'}`} />
+                </div>
+              </div>
+
+              {/* Progress Bar */}
+              <div className="flex items-center gap-3 text-xs text-textMuted font-mono">
+                <span>0:{Math.floor(currentTime).toString().padStart(2, '0')}</span>
+                <div className="flex-1 h-3 border-2 border-white bg-transparent overflow-hidden">
+                  <div 
+                    className="h-full bg-emerald-500 transition-all duration-100" 
+                    style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }}
+                  />
+                </div>
+                <span>0:{Math.floor(duration || 30).toString().padStart(2, '0')}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Reveal details */}
+          {phase === 'revealed' && (
+            <div className="mt-6 md:mt-8 text-center border-4 border-emerald-500 p-4 md:p-6 w-full max-w-md font-mono" style={{ boxShadow: '4px 4px 0px #10b981' }}>
+              <span className="text-[10px] uppercase tracking-widest text-emerald-500 font-bold block mb-2">Unmasked Album</span>
+              <p className="text-xl md:text-2xl font-black text-white uppercase">{revealInfo?.songTitle}</p>
+              <p className="text-textMuted text-sm font-bold mt-1 uppercase">{revealInfo?.artistName}</p>
+              
+              {me.isHost && (
+                <button 
+                  onClick={nextRound} 
+                  onMouseEnter={() => setHoveredButton('next')}
+                  onMouseLeave={() => setHoveredButton(null)}
+                  className="mt-6 border-4 border-emerald-500 hover:border-white hover:text-white bg-transparent text-emerald-500 font-black px-8 py-3 transition-colors cursor-pointer text-sm font-mono uppercase tracking-wider"
+                >
+                  Next Round
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  )
+
   return (
-    <div className="min-h-screen px-4 py-8 bg-[#050000] text-text relative overflow-hidden flex flex-col justify-center">
+    <div className="min-h-screen md:h-screen px-4 py-4 md:py-8 bg-[#050000] text-text relative overflow-hidden flex flex-col justify-center">
       <MusicalDoodlesBackground />
 
       {/* Mode Ambient Light */}
@@ -170,149 +306,31 @@ export default function GuessTheAlbum({ room, me, players, connection }) {
         />
       )}
 
-      <div className="max-w-7xl mx-auto w-full relative z-10 grid md:grid-cols-[280px_1fr_340px] gap-6 items-stretch">
-        {/* Left Column: Leaderboard */}
-        <div className="flex flex-col h-full">
-          <Scoreboard players={scoreboard} />
-        </div>
+      {/* Desktop: side-by-side three columns, unchanged from before */}
+      <div className="hidden md:grid max-w-7xl mx-auto w-full relative z-10 grid-cols-[280px_1fr_340px] gap-6 items-stretch">
+        <div className="flex flex-col h-full">{leaderboardPanel}</div>
 
-        {/* Center Column: Main Game Stage */}
         <div 
           className="border-4 border-emerald-500 bg-transparent p-6 animate-fade-in-up flex flex-col justify-between h-full min-h-[480px]"
           style={{ boxShadow: '6px 6px 0px #10b981' }}
         >
-          <div>
-            <div className="flex items-center justify-between border-b-4 border-emerald-500/30 pb-4 mb-6">
-              <div>
-                <span className="text-[10px] uppercase font-mono tracking-widest text-emerald-400 font-bold block mb-0.5">Mode Active</span>
-                <h2 className="font-mono text-3xl font-black text-white uppercase select-none">Guess the Album</h2>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <RoomCodeBadge code={room.code} color="#10b981" />
-                {phase === 'playing' && (
-                  <div className="flex items-center gap-2 border-4 border-emerald-500 px-4 py-2 font-mono font-bold tracking-wide" style={{ boxShadow: '3px 3px 0px #10b981' }}>
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-                    <span className="text-emerald-400">{remaining}s left</span>
-                  </div>
-                )}
-                {(phase === 'awaitingPick' || phase === 'picking') && pickRemaining !== null && (
-                  <div className="flex items-center gap-2 border-4 border-emerald-500 px-4 py-2 font-mono font-bold tracking-wide" style={{ boxShadow: '3px 3px 0px #10b981' }}>
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-                    <span className="text-emerald-400">{pickRemaining}s to pick</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Phase: Awaiting Pick */}
-            {phase === 'awaitingPick' && (
-              <div className="text-center py-20 flex flex-col items-center justify-center gap-4 border-4 border-white/20 bg-transparent font-mono uppercase">
-                <div className="w-14 h-14 border-4 border-white/20 flex items-center justify-center text-xl animate-bounce">
-                  ⏳
-                </div>
-                <p className="text-textMuted max-w-sm">
-                  Waiting for <span className="text-emerald-400 font-bold">{activePickerName}</span> to choose the mystery album...
-                </p>
-              </div>
-            )}
-
-            {/* Phase: Picking */}
-            {phase === 'picking' && (
-              <div className="space-y-4">
-                <div className="border-4 border-emerald-500 bg-emerald-500/10 p-4 text-emerald-400 text-sm font-bold mb-4 text-center font-mono uppercase">
-                  💿 You are the picker! Choose an album with your favourite song — you've got 1 minute or you'll lose your turn.
-                </div>
-                <SongSearchPicker onPick={pickAlbum} buttonLabel="Choose Album to Feature" />
-              </div>
-            )}
-
-            {/* Phase: Playing or Revealed */}
-            {(phase === 'playing' || phase === 'revealed') && (
-              <div className="flex flex-col items-center py-6">
-                <BlurReveal
-                  albumArtUrl={phase === 'revealed' ? revealInfo?.albumArtUrl : round?.albumArtUrl}
-                  blurPercent={phase === 'revealed' ? 0 : blurPercent}
-                  size={280}
-                />
-
-                {/* Custom Audio Player UI */}
-                {phase === 'playing' && round?.previewUrl && (
-                  <div className="w-full max-w-sm mt-8 border-4 border-emerald-500 bg-transparent p-4 flex flex-col gap-3 font-mono" style={{ boxShadow: '4px 4px 0px #10b981' }}>
-                    <div className="flex items-center gap-4">
-                      {/* Play/Pause Button */}
-                      <button 
-                        onClick={togglePlay}
-                        className="w-12 h-12 border-4 border-emerald-500 bg-transparent text-emerald-500 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0"
-                      >
-                        {isPlaying ? (
-                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
-                          </svg>
-                        ) : (
-                          <svg className="w-5 h-5 pl-0.5" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M8 5v14l11-7z" />
-                          </svg>
-                        )}
-                      </button>
-                      
-                      {/* Visualizer simulated waves */}
-                      <div className="flex-1 flex items-end gap-1 h-6">
-                        <span className={`w-1.5 bg-emerald-500 transition-all duration-300 ${isPlaying ? 'animate-equalizer-1' : 'h-1.5'}`} />
-                        <span className={`w-1.5 bg-emerald-500 transition-all duration-300 ${isPlaying ? 'animate-equalizer-2' : 'h-1'}`} />
-                        <span className={`w-1.5 bg-emerald-500 transition-all duration-300 ${isPlaying ? 'animate-equalizer-3' : 'h-2'}`} />
-                        <span className={`w-1.5 bg-emerald-500 transition-all duration-300 ${isPlaying ? 'animate-equalizer-4' : 'h-1.5'}`} />
-                        <span className={`w-1.5 bg-emerald-500 transition-all duration-300 ${isPlaying ? 'animate-equalizer-2' : 'h-1'}`} />
-                      </div>
-                    </div>
-
-                    {/* Progress Bar */}
-                    <div className="flex items-center gap-3 text-xs text-textMuted font-mono">
-                      <span>0:{Math.floor(currentTime).toString().padStart(2, '0')}</span>
-                      <div className="flex-1 h-3 border-2 border-white bg-transparent overflow-hidden">
-                        <div 
-                          className="h-full bg-emerald-500 transition-all duration-100" 
-                          style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }}
-                        />
-                      </div>
-                      <span>0:{Math.floor(duration || 30).toString().padStart(2, '0')}</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Reveal details */}
-                {phase === 'revealed' && (
-                  <div className="mt-8 text-center border-4 border-emerald-500 p-6 w-full max-w-md font-mono" style={{ boxShadow: '4px 4px 0px #10b981' }}>
-                    <span className="text-[10px] uppercase tracking-widest text-emerald-500 font-bold block mb-2">Unmasked Album</span>
-                    <p className="text-2xl font-black text-white uppercase">{revealInfo?.songTitle}</p>
-                    <p className="text-textMuted text-sm font-bold mt-1 uppercase">{revealInfo?.artistName}</p>
-                    
-                    {me.isHost && (
-                      <button 
-                        onClick={nextRound} 
-                        onMouseEnter={() => setHoveredButton('next')}
-                        onMouseLeave={() => setHoveredButton(null)}
-                        className="mt-6 border-4 border-emerald-500 hover:border-white hover:text-white bg-transparent text-emerald-500 font-black px-8 py-3 transition-colors cursor-pointer text-sm font-mono uppercase tracking-wider"
-                      >
-                        Next Round
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          <div>{mainStagePanel}</div>
         </div>
 
-        {/* Right Column: Chat Panel */}
-        <div className="flex flex-col h-full">
-          <ChatPanel
-            messages={messages}
-            onSend={phase === 'revealed' ? sendGuess : isPicker ? sendHint : sendGuess}
-            mode={phase === 'revealed' ? 'Chat' : phase === 'playing' ? (isPicker ? 'Hint' : 'Guess') : 'Chat'}
-            placeholder={phase === 'revealed' ? 'Discuss the album...' : phase === 'playing' ? (isPicker ? 'Type a hint for the room...' : 'Guess the album title...') : 'Chat with the room...'}
-            className="h-full min-h-[480px]"
-          />
+        <div className="flex flex-col h-full">{chatPanel}</div>
+      </div>
+
+      {/* Mobile: game on top, leaderboard + chat split across the bottom */}
+      <div className="md:hidden relative z-10 flex flex-col h-[calc(100dvh-2rem)] gap-3">
+        <div
+          className="border-4 border-emerald-500 bg-transparent p-4 flex-[3] min-h-0 overflow-y-auto"
+          style={{ boxShadow: '6px 6px 0px #10b981' }}
+        >
+          {mainStagePanel}
+        </div>
+        <div className="flex-[2] min-h-0 grid grid-cols-2 gap-3">
+          <div className="min-h-0 overflow-hidden">{leaderboardPanel}</div>
+          <div className="min-h-0 overflow-hidden">{chatPanel}</div>
         </div>
       </div>
     </div>

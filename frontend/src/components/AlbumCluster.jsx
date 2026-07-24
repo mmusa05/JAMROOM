@@ -11,13 +11,32 @@ const seedQueries = [
 ]
 
 const positions = [
-  { top: '4%', left: '52%', size: 118 },
-  { top: '0%', left: '78%', size: 96 },
-  { top: '28%', left: '30%', size: 88 },
-  { top: '32%', left: '64%', size: 132 },
-  { top: '58%', left: '22%', size: 96 },
-  { top: '60%', left: '58%', size: 106 },
-  { top: '80%', left: '42%', size: 92 },
+  { top: '2%', left: '52%', size: 110 },
+  { top: '0%', left: '78%', size: 88 },
+  { top: '8%', left: '16%', size: 74 },
+  { top: '24%', left: '30%', size: 84 },
+  { top: '28%', left: '64%', size: 124 },
+  { top: '20%', left: '92%', size: 78 },
+  { top: '48%', left: '4%', size: 82 },
+  { top: '52%', left: '22%', size: 92 },
+  { top: '54%', left: '56%', size: 100 },
+  { top: '46%', left: '84%', size: 86 },
+  { top: '78%', left: '10%', size: 80 },
+  { top: '78%', left: '40%', size: 88 },
+]
+
+// A phone-width container can't fit 12 circles at desktop sizing without
+// them overlapping into an unreadable mess — fewer, smaller circles, in a
+// much shorter box, drawing from the same loaded tracks as the desktop set.
+const mobilePositions = [
+  { top: '0%', left: '46%', size: 62 },
+  { top: '2%', left: '78%', size: 50 },
+  { top: '16%', left: '10%', size: 54 },
+  { top: '30%', left: '58%', size: 68 },
+  { top: '24%', left: '90%', size: 44 },
+  { top: '54%', left: '28%', size: 58 },
+  { top: '60%', left: '2%', size: 46 },
+  { top: '72%', left: '66%', size: 56 },
 ]
 
 export default function AlbumCluster() {
@@ -67,36 +86,45 @@ export default function AlbumCluster() {
     setPlayingId(track.trackId)
   }
 
-  if (tracks.length === 0) return <div className="hidden md:block w-full h-[420px]" />
+  if (tracks.length === 0) return <div className="w-full h-[220px] md:h-[520px]" />
+
+  function renderBubble(track, pos) {
+    const isPlaying = playingId === track.trackId
+    return (
+      <button
+        key={track.trackId}
+        onClick={() => toggle(track)}
+        title={`${track.title} — ${track.artist}`}
+        className={`absolute rounded-full overflow-hidden border-2 transition-all duration-300 ${
+          isPlaying ? 'border-accent scale-110' : 'border-border hover:scale-105 hover:border-accent/60'
+        }`}
+        style={{ top: pos.top, left: pos.left, width: pos.size, height: pos.size }}
+      >
+        {track.albumArtUrl ? (
+          <img src={track.albumArtUrl} alt="" className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full bg-surfaceRaised" />
+        )}
+        {isPlaying && (
+          <div className="absolute inset-0 bg-bg/40 flex items-center justify-center">
+            <span className="w-3 h-3 rounded-full bg-accent animate-pulse" />
+          </div>
+        )}
+      </button>
+    )
+  }
 
   return (
-    <div className="relative w-full h-[420px] hidden md:block">
-      {tracks.map((track, i) => {
-        const pos = positions[i % positions.length]
-        const isPlaying = playingId === track.trackId
-        return (
-          <button
-            key={track.trackId}
-            onClick={() => toggle(track)}
-            title={`${track.title} — ${track.artist}`}
-            className={`absolute rounded-full overflow-hidden border-2 transition-all duration-300 ${
-              isPlaying ? 'border-accent scale-110' : 'border-border hover:scale-105 hover:border-accent/60'
-            }`}
-            style={{ top: pos.top, left: pos.left, width: pos.size, height: pos.size }}
-          >
-            {track.albumArtUrl ? (
-              <img src={track.albumArtUrl} alt="" className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full bg-surfaceRaised" />
-            )}
-            {isPlaying && (
-              <div className="absolute inset-0 bg-bg/40 flex items-center justify-center">
-                <span className="w-3 h-3 rounded-full bg-accent animate-pulse" />
-              </div>
-            )}
-          </button>
-        )
-      })}
-    </div>
+    <>
+      {/* Mobile: fewer, smaller circles in a much shorter box */}
+      <div className="relative w-full h-[220px] md:hidden">
+        {tracks.slice(0, mobilePositions.length).map((track, i) => renderBubble(track, mobilePositions[i]))}
+      </div>
+
+      {/* Desktop: unchanged from before */}
+      <div className="relative w-full h-[520px] hidden md:block">
+        {tracks.map((track, i) => renderBubble(track, positions[i % positions.length]))}
+      </div>
+    </>
   )
 }

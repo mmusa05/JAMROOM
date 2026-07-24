@@ -203,141 +203,160 @@ export default function JamSession({ room, me, players, connection, initialJamSe
     }, 400)
   }
 
-  return (
-    <div className="min-h-screen px-6 py-10" style={{ background: '#0F0D0B' }}>
-      <div className="max-w-7xl mx-auto w-full grid md:grid-cols-[280px_1fr_340px] gap-6 items-stretch">
+  const queuePanel = (
+    <div
+      className="border-4 p-4 flex flex-col h-full font-mono"
+      style={{ borderColor: ACCENT, boxShadow: `6px 6px 0px ${ACCENT}` }}
+    >
+      <span className="text-[10px] uppercase font-mono tracking-widest font-bold block mb-3" style={{ color: ACCENT }}>
+        Up Next
+      </span>
+      <div className="flex-1 overflow-y-auto space-y-2">
+        {queue.length === 0 && (
+          <p className="text-textFaint text-sm">Queue's empty — search for something in the middle panel.</p>
+        )}
+        {queue.map((item) => (
+          <div key={item.id} className="flex items-center gap-2 border-2 border-white/20 p-2">
+            {item.thumbnailUrl && (
+              <img src={item.thumbnailUrl} alt="" className="w-10 h-10 object-cover shrink-0" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-white truncate">{item.title}</p>
+              <p className="text-[10px] text-textFaint truncate">added by {item.addedByNickname}</p>
+            </div>
+            {(item.addedByPlayerId === me.id || me.isHost) && (
+              <button
+                onClick={() => removeFromQueue(item.id)}
+                className="text-textFaint hover:text-white shrink-0 px-1"
+                title="Remove"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 
-        {/* Left: Queue */}
-        <div
-          className="border-4 p-4 flex flex-col h-full min-h-[480px] font-mono"
-          style={{ borderColor: ACCENT, boxShadow: `6px 6px 0px ${ACCENT}` }}
-        >
-          <span className="text-[10px] uppercase font-mono tracking-widest font-bold block mb-3" style={{ color: ACCENT }}>
-            Up Next
+  const chatPanel = <ChatPanel messages={messages} onSend={sendChat} placeholder="Chat with the room…" className="h-full" />
+
+  const playerPanel = (
+    <>
+      <div className="flex items-center justify-between border-b-4 pb-3 md:pb-4 mb-4 md:mb-6" style={{ borderColor: `${ACCENT}4D` }}>
+        <div className="min-w-0">
+          <span className="text-[10px] uppercase font-mono tracking-widest font-bold block mb-0.5" style={{ color: ACCENT }}>
+            Jam Session
           </span>
-          <div className="flex-1 overflow-y-auto space-y-2">
-            {queue.length === 0 && (
-              <p className="text-textFaint text-sm">Queue's empty — search for something in the middle panel.</p>
-            )}
-            {queue.map((item) => (
-              <div key={item.id} className="flex items-center gap-2 border-2 border-white/20 p-2">
-                {item.thumbnailUrl && (
-                  <img src={item.thumbnailUrl} alt="" className="w-10 h-10 object-cover shrink-0" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs text-white truncate">{item.title}</p>
-                  <p className="text-[10px] text-textFaint truncate">added by {item.addedByNickname}</p>
-                </div>
-                {(item.addedByPlayerId === me.id || me.isHost) && (
-                  <button
-                    onClick={() => removeFromQueue(item.id)}
-                    className="text-textFaint hover:text-white shrink-0 px-1"
-                    title="Remove"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
+          <h2 className="font-mono text-lg md:text-2xl lg:text-3xl font-black text-white uppercase select-none truncate">
+            {current ? current.title : 'Nothing playing'}
+          </h2>
+          {current && <p className="text-xs text-textFaint mt-1 truncate">{current.channelTitle}</p>}
         </div>
+        <button
+          onClick={copyCode}
+          className="shrink-0 ml-4 border-4 px-4 py-2 font-mono text-center cursor-pointer hover:scale-105 active:scale-95 transition-transform"
+          style={{ borderColor: ACCENT, boxShadow: `3px 3px 0px ${ACCENT}` }}
+          title="Copy room code — friends can join mid-session with it"
+        >
+          <span className="block text-[9px] uppercase tracking-widest font-bold text-textFaint">
+            {copied ? 'Copied!' : 'Invite Code'}
+          </span>
+          <span className="block text-lg font-black tracking-[0.2em]" style={{ color: ACCENT }}>
+            {room.code}
+          </span>
+        </button>
+      </div>
 
-        {/* Center: Player + Search */}
+      <div className="w-full aspect-video bg-black border-2 border-white/20 mb-4">
+        <div id="jam-session-player" className="w-full h-full" />
+      </div>
+
+      {me.isHost ? (
+        <div className="flex items-center gap-3 mb-4 md:mb-6">
+          <button
+            onClick={togglePlay}
+            disabled={!current}
+            className="border-4 px-6 py-2 font-mono font-bold uppercase disabled:opacity-40"
+            style={{ borderColor: ACCENT, color: ACCENT, boxShadow: `3px 3px 0px ${ACCENT}` }}
+          >
+            {playback?.isPlaying ? 'Pause' : 'Play'}
+          </button>
+          <button
+            onClick={skip}
+            disabled={queue.length === 0 && !current}
+            className="border-4 border-white/30 text-white px-6 py-2 font-mono font-bold uppercase disabled:opacity-40"
+          >
+            Skip
+          </button>
+        </div>
+      ) : (
+        <p className="text-textFaint text-xs font-mono uppercase mb-4 md:mb-6">Host controls playback</p>
+      )}
+
+      <div className="flex-1 flex flex-col min-h-0">
+        <span className="text-[10px] uppercase font-mono tracking-widest font-bold mb-2" style={{ color: ACCENT }}>
+          Add a song
+        </span>
+        <input
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="Search YouTube for a song…"
+          className="bg-transparent border-2 border-white/30 px-3 py-2 text-white font-mono text-sm mb-3 focus:outline-none"
+          style={{ borderColor: searchQuery ? ACCENT : undefined }}
+        />
+        {!searchConfigured && (
+          <p className="text-rose text-xs font-mono">
+            YouTube search isn't set up on this server yet (missing API key).
+          </p>
+        )}
+        <div className="flex-1 overflow-y-auto space-y-2">
+          {searching && <p className="text-textFaint text-xs">Searching…</p>}
+          {searchResults.map((video) => (
+            <button
+              key={video.videoId}
+              onClick={() => addToQueue(video)}
+              className="w-full flex items-center gap-2 border-2 border-white/20 p-2 text-left hover:border-white/50"
+            >
+              {video.thumbnailUrl && (
+                <img src={video.thumbnailUrl} alt="" className="w-10 h-10 object-cover shrink-0" />
+              )}
+              <div className="min-w-0">
+                <p className="text-xs text-white truncate">{video.title}</p>
+                <p className="text-[10px] text-textFaint truncate">{video.channelTitle}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  )
+
+  return (
+    <div className="min-h-screen md:h-screen px-4 md:px-6 py-4 md:py-10" style={{ background: '#0F0D0B' }}>
+      {/* One shared tree, not two separate mobile/desktop copies — the YouTube
+          player mounts by DOM id (document.getElementById), so its container
+          can only exist in ONE place at a time. Duplicating it the way the
+          other panels are duplicated would leave two elements with the same
+          id in the DOM at once, and the player could end up mounted inside
+          the hidden one. Queue and chat have no such id, so they're fine to
+          duplicate the simpler way. Order utilities handle the reflow instead. */}
+      <div className="max-w-7xl mx-auto w-full flex flex-col md:grid md:grid-cols-[280px_1fr_340px] gap-6 md:items-stretch h-[calc(100dvh-2rem)] md:h-auto">
+        <div className="hidden md:flex md:flex-col md:h-full">{queuePanel}</div>
+
         <div
-          className="border-4 bg-transparent p-6 flex flex-col h-full min-h-[480px]"
+          className="border-4 bg-transparent p-4 md:p-6 flex flex-col flex-[3] md:flex-none min-h-0 md:min-h-[480px] md:h-full"
           style={{ borderColor: ACCENT, boxShadow: `6px 6px 0px ${ACCENT}` }}
         >
-          <div className="flex items-center justify-between border-b-4 pb-4 mb-6" style={{ borderColor: `${ACCENT}4D` }}>
-            <div className="min-w-0">
-              <span className="text-[10px] uppercase font-mono tracking-widest font-bold block mb-0.5" style={{ color: ACCENT }}>
-                Jam Session
-              </span>
-              <h2 className="font-mono text-2xl md:text-3xl font-black text-white uppercase select-none truncate">
-                {current ? current.title : 'Nothing playing'}
-              </h2>
-              {current && <p className="text-xs text-textFaint mt-1 truncate">{current.channelTitle}</p>}
-            </div>
-            <button
-              onClick={copyCode}
-              className="shrink-0 ml-4 border-4 px-4 py-2 font-mono text-center cursor-pointer hover:scale-105 active:scale-95 transition-transform"
-              style={{ borderColor: ACCENT, boxShadow: `3px 3px 0px ${ACCENT}` }}
-              title="Copy room code — friends can join mid-session with it"
-            >
-              <span className="block text-[9px] uppercase tracking-widest font-bold text-textFaint">
-                {copied ? 'Copied!' : 'Invite Code'}
-              </span>
-              <span className="block text-lg font-black tracking-[0.2em]" style={{ color: ACCENT }}>
-                {room.code}
-              </span>
-            </button>
-          </div>
-
-          <div className="w-full aspect-video bg-black border-2 border-white/20 mb-4">
-            <div id="jam-session-player" className="w-full h-full" />
-          </div>
-
-          {me.isHost ? (
-            <div className="flex items-center gap-3 mb-6">
-              <button
-                onClick={togglePlay}
-                disabled={!current}
-                className="border-4 px-6 py-2 font-mono font-bold uppercase disabled:opacity-40"
-                style={{ borderColor: ACCENT, color: ACCENT, boxShadow: `3px 3px 0px ${ACCENT}` }}
-              >
-                {playback?.isPlaying ? 'Pause' : 'Play'}
-              </button>
-              <button
-                onClick={skip}
-                disabled={queue.length === 0 && !current}
-                className="border-4 border-white/30 text-white px-6 py-2 font-mono font-bold uppercase disabled:opacity-40"
-              >
-                Skip
-              </button>
-            </div>
-          ) : (
-            <p className="text-textFaint text-xs font-mono uppercase mb-6">Host controls playback</p>
-          )}
-
-          <div className="flex-1 flex flex-col min-h-0">
-            <span className="text-[10px] uppercase font-mono tracking-widest font-bold mb-2" style={{ color: ACCENT }}>
-              Add a song
-            </span>
-            <input
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search YouTube for a song…"
-              className="bg-transparent border-2 border-white/30 px-3 py-2 text-white font-mono text-sm mb-3 focus:outline-none"
-              style={{ borderColor: searchQuery ? ACCENT : undefined }}
-            />
-            {!searchConfigured && (
-              <p className="text-rose text-xs font-mono">
-                YouTube search isn't set up on this server yet (missing API key).
-              </p>
-            )}
-            <div className="flex-1 overflow-y-auto space-y-2">
-              {searching && <p className="text-textFaint text-xs">Searching…</p>}
-              {searchResults.map((video) => (
-                <button
-                  key={video.videoId}
-                  onClick={() => addToQueue(video)}
-                  className="w-full flex items-center gap-2 border-2 border-white/20 p-2 text-left hover:border-white/50"
-                >
-                  {video.thumbnailUrl && (
-                    <img src={video.thumbnailUrl} alt="" className="w-10 h-10 object-cover shrink-0" />
-                  )}
-                  <div className="min-w-0">
-                    <p className="text-xs text-white truncate">{video.title}</p>
-                    <p className="text-[10px] text-textFaint truncate">{video.channelTitle}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
+          {playerPanel}
         </div>
 
-        {/* Right: Chat */}
-        <div className="flex flex-col h-full">
-          <ChatPanel messages={messages} onSend={sendChat} placeholder="Chat with the room…" className="h-full" />
+        <div className="hidden md:flex md:flex-col md:h-full">{chatPanel}</div>
+
+        {/* Mobile-only: queue + chat split across the bottom row */}
+        <div className="md:hidden flex-[2] min-h-0 grid grid-cols-2 gap-3">
+          <div className="min-h-0 overflow-hidden">{queuePanel}</div>
+          <div className="min-h-0 overflow-hidden">{chatPanel}</div>
         </div>
       </div>
     </div>
