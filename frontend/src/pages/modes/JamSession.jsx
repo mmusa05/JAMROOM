@@ -48,6 +48,9 @@ export default function JamSession({ room, me, players, connection, initialJamSe
   const [queue, setQueue] = useState(initialJamSession?.queue || [])
   const [current, setCurrent] = useState(initialJamSession?.current || null)
   const [playback, setPlayback] = useState(initialJamSession?.playback || null)
+  const [skipVoteCount, setSkipVoteCount] = useState(initialJamSession?.current?.skipVoteCount || 0)
+  const [skipVoteThreshold, setSkipVoteThreshold] = useState(initialJamSession?.current?.skipVoteThreshold || 0)
+  const [hasVotedSkip, setHasVotedSkip] = useState(false)
   const [messages, setMessages] = useState([])
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState([])
@@ -81,6 +84,9 @@ export default function JamSession({ room, me, players, connection, initialJamSe
       setQueue(state.queue)
       setCurrent(state.current)
       setPlayback(state.playback)
+      setSkipVoteCount(state.current?.skipVoteCount || 0)
+      setSkipVoteThreshold(state.current?.skipVoteThreshold || 0)
+      setHasVotedSkip(false)
     }
     function onPlaybackStateChanged(state) {
       setPlayback(state)
@@ -88,15 +94,21 @@ export default function JamSession({ room, me, players, connection, initialJamSe
     function onChat(msg) {
       setMessages((prev) => [...prev, msg])
     }
+    function onSkipVoteUpdated(queueItemId, count, threshold) {
+      setSkipVoteCount(count)
+      setSkipVoteThreshold(threshold)
+    }
 
     connection.on('QueueUpdated', onQueueUpdated)
     connection.on('PlaybackStateChanged', onPlaybackStateChanged)
     connection.on('ChatMessageReceived', onChat)
+    connection.on('SkipVoteUpdated', onSkipVoteUpdated)
 
     return () => {
       connection.off('QueueUpdated', onQueueUpdated)
       connection.off('PlaybackStateChanged', onPlaybackStateChanged)
       connection.off('ChatMessageReceived', onChat)
+      connection.off('SkipVoteUpdated', onSkipVoteUpdated)
     }
   }, [connection])
 
@@ -108,7 +120,7 @@ export default function JamSession({ room, me, players, connection, initialJamSe
       playerRef.current = new YT.Player('jam-session-player', {
         height: '100%',
         width: '100%',
-        playerVars: { playsinline: 1 },
+        playerVars: { playsinline: 1, controls: 0, disablekb: 1 },
         events: {
           onReady: () => {
             playerReadyRef.current = true
@@ -172,6 +184,10 @@ export default function JamSession({ room, me, players, connection, initialJamSe
     await connection.invoke('RemoveFromQueue', room.code, id)
   }
 
+  async function moveQueueItem(id, moveUp) {
+    await connection.invoke('MoveQueueItem', room.code, id, moveUp)
+  }
+
   async function togglePlay() {
     const player = playerRef.current
     if (!player) return
@@ -181,6 +197,12 @@ export default function JamSession({ room, me, players, connection, initialJamSe
 
   async function skip() {
     await connection.invoke('SkipNext', room.code)
+  }
+
+  async function voteSkip() {
+    if (!current || hasVotedSkip) return
+    setHasVotedSkip(true)
+    await connection.invoke('VoteSkip', room.code, current.id)
   }
 
   async function sendChat(text) {
@@ -215,7 +237,7 @@ export default function JamSession({ room, me, players, connection, initialJamSe
         {queue.length === 0 && (
           <p className="text-textFaint text-sm">Queue's empty — search for something in the middle panel.</p>
         )}
-        {queue.map((item) => (
+        {queue.map((item, index) => (
           <div key={item.id} className="flex items-center gap-2 border-2 border-white/20 p-2">
             {item.thumbnailUrl && (
               <img src={item.thumbnailUrl} alt="" className="w-10 h-10 object-cover shrink-0" />
@@ -224,6 +246,26 @@ export default function JamSession({ room, me, players, connection, initialJamSe
               <p className="text-xs text-white truncate">{item.title}</p>
               <p className="text-[10px] text-textFaint truncate">added by {item.addedByNickname}</p>
             </div>
+            {me.isHost && (
+              <div className="flex flex-col shrink-0">
+                <button
+                  onClick={() => moveQueueItem(item.id, true)}
+                  disabled={index === 0}
+                  className="text-textFaint hover:text-white disabled:opacity-30 disabled:hover:text-textFaint leading-none px-1"
+                  title="Move up"
+                >
+                  ▲
+                </button>
+                <button
+                  onClick={() => moveQueueItem(item.id, false)}
+                  disabled={index === queue.length - 1}
+                  className="text-textFaint hover:text-white disabled:opacity-30 disabled:hover:text-textFaint leading-none px-1"
+                  title="Move down"
+                >
+                  ▼
+                </button>
+              </div>
+            )}
             {(item.addedByPlayerId === me.id || me.isHost) && (
               <button
                 onClick={() => removeFromQueue(item.id)}
@@ -268,7 +310,11 @@ export default function JamSession({ room, me, players, connection, initialJamSe
         </button>
       </div>
 
-      <div className="w-full aspect-video bg-black border-2 border-white/20 mb-4">
+      {/* Fixed height, not aspect-ratio based — the box's own shape never
+          changes based on what's currently playing. The YouTube iframe
+          (width/height 100%) letterboxes any video whose native aspect ratio
+          doesn't match this box, including vertical/shorts-style uploads. */}
+      <div className="w-full h-[320px] md:h-[440px] bg-black border-2 border-white/20 mb-4 overflow-hidden">
         <div id="jam-session-player" className="w-full h-full" />
       </div>
 
@@ -291,7 +337,15 @@ export default function JamSession({ room, me, players, connection, initialJamSe
           </button>
         </div>
       ) : (
-        <p className="text-textFaint text-xs font-mono uppercase mb-4 md:mb-6">Host controls playback</p>
+        <div className="flex items-center gap-3 mb-4 md:mb-6">
+          <button
+            onClick={voteSkip}
+            disabled={!current || hasVotedSkip}
+            className="border-4 border-white/30 text-white px-6 py-2 font-mono font-bold uppercase disabled:opacity-40"
+          >
+            {hasVotedSkip ? 'Vote Cast' : 'Vote Skip'} ({skipVoteCount}/{skipVoteThreshold || '—'})
+          </button>
+        </div>
       )}
 
 <div className="relative">
@@ -347,8 +401,8 @@ export default function JamSession({ room, me, players, connection, initialJamSe
           id in the DOM at once, and the player could end up mounted inside
           the hidden one. Queue and chat have no such id, so they're fine to
           duplicate the simpler way. Order utilities handle the reflow instead. */}
-      <div className="max-w-7xl mx-auto w-full flex flex-col md:grid md:grid-cols-[280px_1fr_340px] gap-6 md:items-stretch h-[calc(100dvh-2rem)] md:h-auto">
-        <div className="hidden md:flex md:flex-col md:h-full">{queuePanel}</div>
+      <div className="max-w-7xl mx-auto w-full flex flex-col md:grid md:grid-cols-[280px_1fr_340px] gap-6 md:items-stretch h-[calc(100dvh-2rem)] md:h-full md:min-h-0">
+        <div className="hidden md:flex md:flex-col md:h-full md:min-h-0">{queuePanel}</div>
 
         <div
           className="border-4 bg-transparent p-4 md:p-6 flex flex-col flex-[3] md:flex-none min-h-0 md:min-h-[480px] md:h-full"
@@ -357,7 +411,7 @@ export default function JamSession({ room, me, players, connection, initialJamSe
           {playerPanel}
         </div>
 
-        <div className="hidden md:flex md:flex-col md:h-full">{chatPanel}</div>
+        <div className="hidden md:flex md:flex-col md:h-full md:min-h-0">{chatPanel}</div>
 
         {/* Mobile-only: queue + chat split across the bottom row */}
         <div className="md:hidden flex-[2] min-h-0 grid grid-cols-2 gap-3">

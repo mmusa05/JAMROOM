@@ -367,17 +367,17 @@ export default function WhoPickedIt({ room, me, players, connection }) {
       )}
 
       {/* Desktop: main stage + sidebar (leaderboard stacked above chat), unchanged from before */}
-      <div className="hidden md:grid max-w-6xl mx-auto w-full relative z-10 grid-cols-[1fr_340px] gap-8 items-start">
+      <div className="hidden md:grid md:h-full md:min-h-0 max-w-6xl mx-auto w-full relative z-10 grid-cols-[1fr_340px] gap-8 items-stretch">
         <div 
-          className="border-4 border-violet-500 bg-transparent p-8 animate-fade-in-up flex flex-col justify-between"
+          className="border-4 border-violet-500 bg-transparent p-8 animate-fade-in-up flex flex-col justify-between h-full min-h-0"
           style={{ boxShadow: '6px 6px 0px #8b5cf6' }}
         >
           {mainStagePanel}
         </div>
 
-        <div className="space-y-6">
-          {leaderboardPanel}
-          {chatPanel}
+        <div className="flex flex-col gap-6 h-full min-h-0">
+          <div className="shrink-0">{leaderboardPanel}</div>
+          <div className="flex-1 min-h-0 flex flex-col">{chatPanel}</div>
         </div>
       </div>
 

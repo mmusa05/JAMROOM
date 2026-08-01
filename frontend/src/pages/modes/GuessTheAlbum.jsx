@@ -55,7 +55,6 @@ export default function GuessTheAlbum({ room, me, players, connection }) {
     function onRoundStarted(data) {
       setRound(data)
       setPhase('playing')
-      setMessages([])
       setBlurPercent(100)
       setRemaining(data.timerSeconds)
       setPickRemaining(null)
@@ -307,8 +306,8 @@ export default function GuessTheAlbum({ room, me, players, connection }) {
       )}
 
       {/* Desktop: side-by-side three columns, unchanged from before */}
-      <div className="hidden md:grid max-w-7xl mx-auto w-full relative z-10 grid-cols-[280px_1fr_340px] gap-6 items-stretch">
-        <div className="flex flex-col h-full">{leaderboardPanel}</div>
+      <div className="hidden md:grid md:h-full md:min-h-0 max-w-7xl mx-auto w-full relative z-10 grid-cols-[280px_1fr_340px] gap-6 items-stretch">
+        <div className="flex flex-col h-full min-h-0">{leaderboardPanel}</div>
 
         <div 
           className="border-4 border-emerald-500 bg-transparent p-6 animate-fade-in-up flex flex-col justify-between h-full min-h-[480px]"
@@ -317,7 +316,7 @@ export default function GuessTheAlbum({ room, me, players, connection }) {
           <div>{mainStagePanel}</div>
         </div>
 
-        <div className="flex flex-col h-full">{chatPanel}</div>
+        <div className="flex flex-col h-full min-h-0">{chatPanel}</div>
       </div>
 
       {/* Mobile: game on top, leaderboard + chat split across the bottom */}

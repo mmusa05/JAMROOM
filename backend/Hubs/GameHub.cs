@@ -20,6 +20,12 @@ public class GameHub : Hub
     // SignalR hub instances are created per-call, not per-connection.
     private static readonly ConcurrentDictionary<string, (Guid RoomId, Guid PlayerId)> ConnectionMap = new();
 
+    // Jam Session vote-to-skip: which non-host player ids have voted to skip
+    // the currently-playing queue item. Keyed by QueueItem id and cleared
+    // whenever that item stops being "current" (skipped, played through, or
+    // removed), so votes never carry over to the next track.
+    private static readonly ConcurrentDictionary<Guid, HashSet<Guid>> SkipVotes = new();
+
     public GameHub(AppDbContext db, LanguageFilterService filter, RoomTimerService timers,
         IServiceScopeFactory scopeFactory, IHubContext<GameHub> hubContext)
     {
@@ -1269,6 +1275,7 @@ public class GameHub : Hub
         var wasCurrent = room.CurrentQueueItemId == item.Id;
         _db.QueueItems.Remove(item);
         await _db.SaveChangesAsync();
+        SkipVotes.TryRemove(item.Id, out _);
 
         if (wasCurrent)
         {
@@ -1278,6 +1285,71 @@ public class GameHub : Hub
         {
             await Clients.Group(room.Code).SendAsync("QueueUpdated", await BuildJamSessionState(room.Id));
         }
+    }
+
+    // Host has direct Play/Pause/Skip; everyone else votes. Threshold is a
+    // simple majority of connected non-host players — unanimous would let a
+    // single AFK/idle listener block a skip forever.
+    public async Task VoteSkip(string code, Guid queueItemId)
+    {
+        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Code == code.ToUpper() && r.Mode == RoomMode.JamSession);
+        if (room == null) return;
+        if (!ConnectionMap.TryGetValue(Context.ConnectionId, out var info)) return;
+        if (IsHost(room)) return; // host already has a direct skip button
+        if (room.CurrentQueueItemId != queueItemId) return; // stale click from a track that's already moved on
+
+        var votes = SkipVotes.GetOrAdd(queueItemId, _ => new HashSet<Guid>());
+        lock (votes)
+        {
+            votes.Add(info.PlayerId);
+        }
+
+        var nonHostConnected = await _db.Players
+            .Where(p => p.RoomId == room.Id && p.IsConnected && p.Id.ToString() != room.HostSessionId)
+            .CountAsync();
+        if (nonHostConnected == 0) return;
+
+        var threshold = (nonHostConnected / 2) + 1;
+        int voteCount;
+        lock (votes)
+        {
+            voteCount = votes.Count;
+        }
+
+        await Clients.Group(room.Code).SendAsync("SkipVoteUpdated", queueItemId, voteCount, threshold);
+
+        if (voteCount >= threshold)
+        {
+            SkipVotes.TryRemove(queueItemId, out _);
+            await AdvanceToNext(room, autoplay: true);
+        }
+    }
+
+    // Host-only: move an "up next" item earlier or later in the queue by
+    // swapping SortOrder with its neighbor. Only operates over not-yet-played
+    // items (the currently-playing item isn't part of this ordering).
+    public async Task MoveQueueItem(string code, Guid queueItemId, bool moveUp)
+    {
+        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Code == code.ToUpper() && r.Mode == RoomMode.JamSession);
+        if (room == null || !IsHost(room)) return;
+
+        var upNext = await _db.QueueItems
+            .Where(q => q.RoomId == room.Id && !q.IsPlayed && (room.CurrentQueueItemId == null || q.Id != room.CurrentQueueItemId))
+            .OrderBy(q => q.SortOrder)
+            .ToListAsync();
+
+        var index = upNext.FindIndex(q => q.Id == queueItemId);
+        if (index == -1) return;
+
+        var swapIndex = moveUp ? index - 1 : index + 1;
+        if (swapIndex < 0 || swapIndex >= upNext.Count) return;
+
+        var a = upNext[index];
+        var b = upNext[swapIndex];
+        (a.SortOrder, b.SortOrder) = (b.SortOrder, a.SortOrder);
+
+        await _db.SaveChangesAsync();
+        await Clients.Group(room.Code).SendAsync("QueueUpdated", await BuildJamSessionState(room.Id));
     }
 
     public async Task PlayPause(string code, bool isPlaying, double positionSeconds)
@@ -1323,6 +1395,7 @@ public class GameHub : Hub
         {
             var current = await _db.QueueItems.FindAsync(room.CurrentQueueItemId.Value);
             if (current != null) current.IsPlayed = true;
+            SkipVotes.TryRemove(room.CurrentQueueItemId.Value, out _);
         }
 
         var next = await _db.QueueItems
@@ -1374,6 +1447,20 @@ public class GameHub : Hub
             ? await _db.QueueItems.FindAsync(room.CurrentQueueItemId.Value)
             : null;
 
+        int skipVoteCount = 0;
+        int skipVoteThreshold = 0;
+        if (current != null && room != null)
+        {
+            if (SkipVotes.TryGetValue(current.Id, out var votes))
+            {
+                lock (votes) { skipVoteCount = votes.Count; }
+            }
+            var nonHostConnected = await _db.Players
+                .Where(p => p.RoomId == room.Id && p.IsConnected && p.Id.ToString() != room.HostSessionId)
+                .CountAsync();
+            skipVoteThreshold = (nonHostConnected / 2) + 1;
+        }
+
         return new
         {
             queue,
@@ -1384,7 +1471,9 @@ public class GameHub : Hub
                 title = current.Title,
                 channelTitle = current.ChannelTitle,
                 thumbnailUrl = current.ThumbnailUrl,
-                addedByNickname = current.AddedByNickname
+                addedByNickname = current.AddedByNickname,
+                skipVoteCount,
+                skipVoteThreshold
             },
             playback = room == null ? null : BuildPlaybackState(room)
         };

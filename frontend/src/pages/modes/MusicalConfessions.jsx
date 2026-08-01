@@ -390,7 +390,7 @@ export default function MusicalConfessions({ room, me, players, connection }) {
       )}
 
       {/* Desktop: unchanged from before — sidebar only during waiting/reveal */}
-      <div className={`hidden md:grid ${showSidebar ? 'max-w-7xl mx-auto w-full relative z-10 grid-cols-[1fr_340px] gap-6 items-stretch' : 'max-w-xl mx-auto w-full relative z-10'}`}>
+      <div className={`hidden md:grid md:h-full md:min-h-0 ${showSidebar ? 'max-w-7xl mx-auto w-full relative z-10 grid-cols-[1fr_340px] gap-6 items-stretch' : 'max-w-xl mx-auto w-full relative z-10'}`}>
         <div 
           className="border-4 border-rose-500 bg-transparent p-8 animate-fade-in-up text-center flex flex-col justify-between h-full min-h-[480px]"
           style={{ boxShadow: '6px 6px 0px #f43f5e' }}
@@ -399,9 +399,9 @@ export default function MusicalConfessions({ room, me, players, connection }) {
         </div>
 
         {showSidebar && (
-          <div className="flex flex-col gap-6 h-full text-left">
-            {membersPanel}
-            {chatPanel}
+          <div className="flex flex-col gap-6 h-full min-h-0 text-left">
+            <div className="shrink-0">{membersPanel}</div>
+            <div className="flex-1 min-h-0 flex flex-col">{chatPanel}</div>
           </div>
         )}
       </div>
