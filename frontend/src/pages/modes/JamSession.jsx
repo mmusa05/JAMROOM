@@ -373,7 +373,7 @@ export default function JamSession({ room, me, players, connection, initialJamSe
           changes based on what's currently playing. The YouTube iframe
           (width/height 100%) letterboxes any video whose native aspect ratio
           doesn't match this box, including vertical/shorts-style uploads. */}
-      <div className="relative w-full h-[320px] md:h-[440px] shrink-0 bg-black border-2 border-white/20 mb-4 overflow-hidden [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0">
+      <div className="relative w-full h-[220px] sm:h-[280px] md:h-[440px] shrink-0 bg-black border-2 border-white/20 mb-4 overflow-hidden [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0">
         <div id="jam-session-player" className="w-full h-full" />
       </div>
 
@@ -462,11 +462,11 @@ export default function JamSession({ room, me, players, connection, initialJamSe
           id in the DOM at once, and the player could end up mounted inside
           the hidden one. Queue and chat have no such id, so they're fine to
           duplicate the simpler way. Order utilities handle the reflow instead. */}
-      <div className="max-w-7xl mx-auto w-full flex flex-col md:grid md:grid-cols-[280px_minmax(0,1fr)_340px] gap-6 md:items-stretch h-[calc(100dvh-2rem)] md:h-full md:min-h-0">
+      <div className="max-w-7xl mx-auto w-full flex flex-col md:grid md:grid-cols-[280px_minmax(0,1fr)_340px] gap-4 md:gap-6 md:items-stretch md:h-full md:min-h-0">
         <div className="hidden md:flex md:flex-col md:h-full md:min-h-0 md:min-w-0">{queuePanel}</div>
 
         <div
-          className="border-4 bg-transparent p-4 md:p-6 flex flex-col flex-[3] md:flex-none min-h-0 min-w-0 md:min-h-[480px] md:h-full"
+          className="border-4 bg-transparent p-4 md:p-6 flex flex-col min-h-0 min-w-0 md:min-h-[480px] md:h-full"
           style={{ borderColor: ACCENT, boxShadow: `6px 6px 0px ${ACCENT}` }}
         >
           {playerPanel}
@@ -474,10 +474,10 @@ export default function JamSession({ room, me, players, connection, initialJamSe
 
         <div className="hidden md:flex md:flex-col md:h-full md:min-h-0 md:min-w-0">{chatPanel}</div>
 
-        {/* Mobile-only: queue + chat split across the bottom row */}
-        <div className="md:hidden flex-[2] min-h-0 grid grid-cols-2 gap-3">
-          <div className="min-h-0 overflow-hidden">{queuePanel}</div>
-          <div className="min-h-0 overflow-hidden">{chatPanel}</div>
+        {/* Mobile-only: stacked cleanly below player so nothing ever overlaps */}
+        <div className="md:hidden flex flex-col gap-4 pb-4">
+          <div className="h-[340px] min-w-0">{chatPanel}</div>
+          <div className="min-h-[260px] max-h-[380px] min-w-0 flex flex-col">{queuePanel}</div>
         </div>
       </div>
     </div>
