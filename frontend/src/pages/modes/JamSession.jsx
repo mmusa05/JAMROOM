@@ -299,6 +299,44 @@ export default function JamSession({ room, me, players, connection, initialJamSe
           </div>
         ))}
       </div>
+
+      <div className="border-t-2 border-white/20 pt-3 mt-3 shrink-0">
+        <span
+          className="text-[10px] uppercase font-mono tracking-widest font-bold flex items-center gap-1.5 mb-2"
+          style={{ color: ACCENT }}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          In the Room ({players.filter((p) => p.isConnected !== false).length})
+        </span>
+        <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+          {players.map((p) => {
+            const connected = p.isConnected !== false
+            const isMe = p.id === me.id
+            return (
+              <div
+                key={p.id}
+                className={`flex items-center gap-1.5 border px-2 py-0.5 text-[11px] font-mono ${
+                  connected ? 'border-white/25 text-white' : 'border-white/10 text-textFaint opacity-60'
+                }`}
+                style={isMe ? { borderColor: ACCENT } : undefined}
+                title={connected ? p.nickname : `${p.nickname} (disconnected)`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    connected ? 'bg-emerald-400' : 'bg-white/30'
+                  }`}
+                />
+                <span className="truncate max-w-[110px]">{p.nickname}</span>
+                {p.isHost && (
+                  <span className="text-[9px] font-bold uppercase" style={{ color: ACCENT }}>
+                    Host
+                  </span>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
     </div>
   )
 
