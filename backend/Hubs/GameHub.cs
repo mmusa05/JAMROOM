@@ -589,7 +589,7 @@ public class GameHub : Hub
         if (player == null) return;
 
         var msgType = Enum.Parse<ChatMessageType>(type);
-        var sanitized = _filter.Sanitize(text);
+        var sanitized = text;
 
         var message = new ChatMessage
         {

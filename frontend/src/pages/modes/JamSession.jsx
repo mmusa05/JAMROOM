@@ -68,6 +68,7 @@ export default function JamSession({ room, me, players, connection, initialJamSe
   const playerReadyRef = useRef(false)
   const currentVideoIdRef = useRef(null)
   const searchDebounce = useRef(null)
+  const searchRequestId = useRef(0)
 
   // The YT.Player's onStateChange closure is created once at mount and never
   // recreated — reading `me.isHost` directly inside it would freeze whatever
@@ -209,20 +210,40 @@ export default function JamSession({ room, me, players, connection, initialJamSe
     await connection.invoke('SendChatMessage', room.code, null, text, 'Chat')
   }
 
+  async function runSearch(rawQuery) {
+    const trimmed = rawQuery.trim()
+    const requestId = ++searchRequestId.current
+    if (trimmed.length < 2) {
+      setSearchResults([])
+      setSearching(false)
+      return
+    }
+    setSearching(true)
+    const { configured, results } = await searchYouTube(trimmed)
+    if (requestId !== searchRequestId.current) return
+    setSearchConfigured(configured)
+    setSearchResults(results)
+    setSearching(false)
+  }
+
   function onSearchChange(value) {
     setSearchQuery(value)
     clearTimeout(searchDebounce.current)
     if (value.trim().length < 2) {
+      searchRequestId.current++
       setSearchResults([])
+      setSearching(false)
       return
     }
-    searchDebounce.current = setTimeout(async () => {
-      setSearching(true)
-      const { configured, results } = await searchYouTube(value)
-      setSearchConfigured(configured)
-      setSearchResults(results)
-      setSearching(false)
+    searchDebounce.current = setTimeout(() => {
+      runSearch(value)
     }, 400)
+  }
+
+  async function onSearchSubmit(e) {
+    e.preventDefault()
+    clearTimeout(searchDebounce.current)
+    await runSearch(searchQuery)
   }
 
   const queuePanel = (
@@ -314,7 +335,7 @@ export default function JamSession({ room, me, players, connection, initialJamSe
           changes based on what's currently playing. The YouTube iframe
           (width/height 100%) letterboxes any video whose native aspect ratio
           doesn't match this box, including vertical/shorts-style uploads. */}
-      <div className="w-full h-[320px] md:h-[440px] bg-black border-2 border-white/20 mb-4 overflow-hidden">
+      <div className="relative w-full h-[320px] md:h-[440px] shrink-0 bg-black border-2 border-white/20 mb-4 overflow-hidden [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0">
         <div id="jam-session-player" className="w-full h-full" />
       </div>
 
@@ -352,13 +373,15 @@ export default function JamSession({ room, me, players, connection, initialJamSe
         <span className="text-[10px] uppercase font-mono tracking-widest font-bold mb-2 block" style={{ color: ACCENT }}>
           Add a song
         </span>
-        <input
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search YouTube for a song…"
-          className="w-full bg-transparent border-2 border-white/30 px-3 py-2 text-white font-mono text-sm focus:outline-none"
-          style={{ borderColor: searchQuery ? ACCENT : undefined }}
-        />
+        <form onSubmit={onSearchSubmit}>
+          <input
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search YouTube for a song…"
+            className="w-full bg-transparent border-2 border-white/30 px-3 py-2 text-white font-mono text-sm focus:outline-none"
+            style={{ borderColor: searchQuery ? ACCENT : undefined }}
+          />
+        </form>
         {!searchConfigured && (
           <p className="text-rose text-xs font-mono mt-2">
             YouTube search isn't set up on this server yet (missing API key).
@@ -401,17 +424,17 @@ export default function JamSession({ room, me, players, connection, initialJamSe
           id in the DOM at once, and the player could end up mounted inside
           the hidden one. Queue and chat have no such id, so they're fine to
           duplicate the simpler way. Order utilities handle the reflow instead. */}
-      <div className="max-w-7xl mx-auto w-full flex flex-col md:grid md:grid-cols-[280px_1fr_340px] gap-6 md:items-stretch h-[calc(100dvh-2rem)] md:h-full md:min-h-0">
-        <div className="hidden md:flex md:flex-col md:h-full md:min-h-0">{queuePanel}</div>
+      <div className="max-w-7xl mx-auto w-full flex flex-col md:grid md:grid-cols-[280px_minmax(0,1fr)_340px] gap-6 md:items-stretch h-[calc(100dvh-2rem)] md:h-full md:min-h-0">
+        <div className="hidden md:flex md:flex-col md:h-full md:min-h-0 md:min-w-0">{queuePanel}</div>
 
         <div
-          className="border-4 bg-transparent p-4 md:p-6 flex flex-col flex-[3] md:flex-none min-h-0 md:min-h-[480px] md:h-full"
+          className="border-4 bg-transparent p-4 md:p-6 flex flex-col flex-[3] md:flex-none min-h-0 min-w-0 md:min-h-[480px] md:h-full"
           style={{ borderColor: ACCENT, boxShadow: `6px 6px 0px ${ACCENT}` }}
         >
           {playerPanel}
         </div>
 
-        <div className="hidden md:flex md:flex-col md:h-full md:min-h-0">{chatPanel}</div>
+        <div className="hidden md:flex md:flex-col md:h-full md:min-h-0 md:min-w-0">{chatPanel}</div>
 
         {/* Mobile-only: queue + chat split across the bottom row */}
         <div className="md:hidden flex-[2] min-h-0 grid grid-cols-2 gap-3">
